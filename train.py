@@ -126,19 +126,43 @@ if __name__ == "__main__":
     from sklearn.ensemble import HistGradientBoostingClassifier
     from sklearn.model_selection import GroupKFold, cross_val_predict
     from sklearn.metrics import classification_report, f1_score
+    from lightgbm import LGBMClassifier
+    from xgboost import XGBClassifier
+    from sklearn.preprocessing import LabelEncoder
+    from sklearn.utils.class_weight import compute_sample_weight
 
     csv, npy, bearings = sys.argv[1:4]
     X, df = build(csv, npy, bearings)
     X.to_csv("features.csv", index=False)
     y = df["label"]
-    clf = HistGradientBoostingClassifier(max_iter=300, learning_rate=0.05,
-                                         class_weight="balanced", random_state=0)
+
+    le = LabelEncoder()
+    y_enc = le.fit_transform(y)
+    clf = XGBClassifier(
+    n_estimators=500,
+    learning_rate=0.05,
+    max_depth=6,
+    subsample=0.8,
+    colsample_bytree=0.8,
+    eval_metric="mlogloss",
+    random_state=0,
+)
+    # manual grouped CV (lets us pass class-balancing weights)
+    print("Performing manual grouped CV...")
+    pred_enc = np.zeros(len(X), dtype=int)
+    for tr, va in GroupKFold(5).split(X, y_enc, groups=df["id"]):
+        w = compute_sample_weight("balanced", y_enc[tr])
+        clf.fit(X.iloc[tr], y_enc[tr], sample_weight=w)
+        pred_enc[va] = clf.predict(X.iloc[va])
+    # pred = le.inverse_transform(pred_enc)   # back to text labels
     # group by machine id so the same machine never sits in train and validation
-    pred = cross_val_predict(clf, X, y, cv=GroupKFold(5), groups=df["id"])
+    pred = cross_val_predict(clf, X, y_enc, cv=GroupKFold(5), groups=df["id"])
     import json, datetime, os
     from sklearn.metrics import confusion_matrix
     from sklearn.inspection import permutation_importance
 
+    pred = le.inverse_transform(pred_enc)
+    print(y.iloc[:3].tolist(), pred[:3])
     report = classification_report(y, pred)
     macro = f1_score(y, pred, average="macro")
     labels = sorted(y.unique())
@@ -150,9 +174,9 @@ if __name__ == "__main__":
     print(cm)
 
     # feature importance (fit on all data, permutation on a sample)
-    clf.fit(X, y)
+    clf.fit(X, y_enc)
     idx = np.random.default_rng(0).choice(len(X), min(len(X), 1000), replace=False)
-    imp = permutation_importance(clf, X.iloc[idx], y.iloc[idx], n_repeats=3,
+    imp = permutation_importance(clf, X.iloc[idx], y_enc[idx], n_repeats=3,
                                  random_state=0, scoring="f1_macro")
     imp = pd.Series(imp.importances_mean, index=X.columns).sort_values(ascending=False)
 
@@ -161,7 +185,7 @@ if __name__ == "__main__":
     with open("results/metrics_report.md", "w") as f:
         f.write(f"# Training metrics ({stamp})\n\n")
         f.write(f"- Rows: {len(X)}, features: {X.shape[1]}\n")
-        f.write("- Model: HistGradientBoostingClassifier (class_weight=balanced)\n")
+        f.write(f"- Model: {type(clf).__name__}\n")
         f.write("- CV: GroupKFold(5) grouped by machine id\n")
         f.write(f"- **Macro-F1: {macro:.4f}**\n\n")
         f.write("## Classification report\n\n```\n" + report + "```\n\n")
