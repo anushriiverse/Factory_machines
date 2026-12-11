@@ -40,28 +40,6 @@ Not included in this repository. Expected inputs:
 
 Bearing fault frequencies in Hz: BPFO = `bpfo_order * rpm/60`, BPFI = `bpfi_order * rpm/60`, ball fault = `2 * bsf_order * rpm/60`, cage = `ftf_order * rpm/60`.
 
-## Setup
-
-```bash
-python -m venv venv
-venv\Scripts\activate          # Windows (PowerShell)
-# source venv/bin/activate     # macOS / Linux
-pip install numpy pandas scipy scikit-learn
-pip install lightgbm xgboost   # optional
-```
-
-## Usage
-
-```bash
-python vibration_features.py train.csv train.npy bearings.csv
-```
-
-This will:
-
-- print the classification report, confusion matrix and macro-F1,
-- save the feature table to `features.csv`,
-- write `results/metrics_report.md` and `results/metrics.json`.
-
 ## Results
 
 | Model | CV macro-F1 |
