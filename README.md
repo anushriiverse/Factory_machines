@@ -65,8 +65,8 @@ Full report, confusion matrix and top features: [`results/metrics_report.md`](re
 ## Notes
 
 - Data files (`*.npy`, `*.csv`) are git-ignored.
-- Each run overwrites `results/`. Commit after each run to keep a history of scores.
-- If using XGBoost, labels must be integer-encoded (`LabelEncoder`) and converted back before computing the report.
+- Each run overwrites `results/`. Commited after each run to keep a history of scores.
+- XGBoost labels are integer-encoded (`LabelEncoder`) and converted back before computing the report.
 
 ## Possible improvements
 
